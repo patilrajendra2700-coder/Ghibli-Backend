@@ -15,7 +15,7 @@ A Spring Boot REST API that generates anime-style artwork from text prompts or u
 - [Installation & Setup](#-installation--setup)
 - [Configuration](#-configuration)
 - [API Endpoints](#-api-endpoints)
-- [Usage Examples](#-usage-examples)
+- [Postman Quick Start](#-postman-quick-start)
 - [Project Structure](#-project-structure)
 - [Key Implementation Details](#-key-implementation-details)
 - [Error Handling](#-error-handling)
@@ -296,6 +296,11 @@ server.port=8082
 }
 ```
 
+**Postman setup**:
+- Method: `POST`
+- URL: `http://localhost:8082/api/v1/generate-from-text`
+- Body → **raw** → **JSON**: use the request body above. Postman sets `Content-Type: application/json`.
+
 **Available Styles**:
 - Frontend presets currently include `anime`, `digital-art`, `analog-film`, `cinematic`, and `comic-book`.
 - The backend maps `general` to `anime` and converts underscores in a supplied style to hyphens before forwarding it to Stability AI. Preset validation is delegated to the external provider.
@@ -305,16 +310,7 @@ server.port=8082
 - **Error (400)**: Malformed JSON or request-binding failure
 - **Error (500)**: Generation/provider exceptions are caught by the controller and returned with an empty body; required fields are not comprehensively validated in the controller
 
-**Example using cURL**:
-```bash
-curl -X POST http://localhost:8082/api/v1/generate-from-text \
-  -H "Content-Type: application/json" \
-  -d '{
-    "prompt": "A beautiful castle in the clouds",
-    "style": "anime"
-  }' \
-  --output generated_image.png
-```
+In Postman, a successful response is binary PNG image data (`Content-Type: image/png`), not JSON. Use **Send and Download** to save it as a `.png` file, or view the image in Postman's response panel if supported. Error responses from the controller may have an empty body.
 
 ### 2. Image-to-Image Style Transfer
 
@@ -326,33 +322,20 @@ curl -X POST http://localhost:8082/api/v1/generate-from-text \
 - `image` (multipart/form-data, required): An image file decodable by Java ImageIO (for example, PNG or JPEG)
 - `prompt` (string, required): Additional description to guide the transformation
 
+**Postman setup**:
+- Method: `POST`
+- URL: `http://localhost:8082/api/v1/generate`
+- Body → **form-data**:
+  - Key `image`, type **File**: select a PNG or JPEG image.
+  - Key `prompt`, type **Text**: `Transform this into beautiful anime art`.
+- Let Postman set the multipart `Content-Type` header and boundary automatically.
+
 **Response**:
 - **Success (200)**: Binary PNG image data
 - **Error (400)**: Bad request (missing image)
 - **Error (500)**: Server error
 
-**Example using cURL**:
-```bash
-curl -X POST http://localhost:8082/api/v1/generate \
-  -F "image=@path/to/image.jpg" \
-  -F "prompt=Transform this into beautiful anime art" \
-  --output transformed_image.png
-```
-
-**Example using JavaScript Fetch API**:
-```javascript
-const formData = new FormData();
-formData.append('image', fileInput.files[0]);
-formData.append('prompt', 'Beautiful anime transformation');
-
-const response = await fetch('http://localhost:8082/api/v1/generate', {
-  method: 'POST',
-  body: formData
-});
-
-const imageBlob = await response.blob();
-const imageUrl = URL.createObjectURL(imageBlob);
-```
+**Success response in Postman**: Binary PNG image data (`Content-Type: image/png`), not a JSON response body. Use **Send and Download** to save the generated image.
 
 ### 3. Prompt Enhancement
 
@@ -368,9 +351,20 @@ const imageUrl = URL.createObjectURL(imageBlob);
 }
 ```
 
+**Postman setup**:
+- Method: `POST`
+- URL: `http://localhost:8082/api/v1/enhance-prompt`
+- Body → **raw** → **JSON**: use the request body above.
+- Header: `Content-Type: application/json` (Postman normally adds this automatically).
+
 **Response**: JSON containing the enhanced prompt (or original prompt fallback). An empty/missing prompt returns `400`; an unhandled controller error returns `500` with an empty body.
 
-The JSON response field is `enhanced_prompt`.
+**Example success response body**:
+```json
+{
+  "enhanced_prompt": "A small, cozy house beside a gently flowing river, surrounded by lush greenery and warm afternoon light, anime style."
+}
+```
 
 ### 4. Image Emotion Analysis
 
@@ -380,12 +374,29 @@ The JSON response field is `enhanced_prompt`.
 
 **Request**: `multipart/form-data` with required `image` file.
 
+**Postman setup**:
+- Method: `POST`
+- URL: `http://localhost:8082/api/v1/analyze-emotion`
+- Body → **form-data**: add key `image`, type **File**, and select an image.
+- Let Postman set the multipart `Content-Type` header and boundary automatically.
+
 **Success response**: JSON with `emotions`, `dominant_emotion`, `key_elements`, and `suggestions`. Missing/empty images return `400`; processing errors return `500` with an empty body.
 
-**Example using cURL**:
-```bash
-curl -X POST http://localhost:8082/api/v1/analyze-emotion \
-  -F "image=@generated_image.png"
+**Example success response body** (scores and text vary by image):
+```json
+{
+  "emotions": [
+    { "emotion": "Nostalgia", "score": 6, "description": "Warm tones and soft lighting evoke nostalgic feelings" },
+    { "emotion": "Serenity", "score": 8, "description": "Calm colors and smooth composition create peaceful feeling" },
+    { "emotion": "Mystery", "score": 3, "description": "Dark tones and shadows create sense of mystery" },
+    { "emotion": "Joy", "score": 5, "description": "Bright colors and vibrant tones evoke happiness" },
+    { "emotion": "Melancholy", "score": 4, "description": "Cool, dim tones create contemplative mood" },
+    { "emotion": "Hope", "score": 7, "description": "Light and warmth suggest optimism" }
+  ],
+  "dominant_emotion": "Serenity",
+  "key_elements": ["Cool tones dominate", "Overall brightness is moderate"],
+  "suggestions": ["Add warm light to create a more joyful mood."]
+}
 ```
 
 ### 5. API Documentation
@@ -396,137 +407,9 @@ Interactive API documentation powered by Swagger UI. View all endpoints, try the
 
 ---
 
-## 💡 Usage Examples
+## 💡 Postman Quick Start
 
-### Example 1: Generate Anime Art from Text (Python)
-
-```python
-import requests
-import json
-
-url = "http://localhost:8082/api/v1/generate-from-text"
-
-payload = {
-    "prompt": "A girl with long hair standing on a cliff overlooking mountains",
-    "style": "anime"
-}
-
-headers = {
-    "Content-Type": "application/json"
-}
-
-response = requests.post(url, json=payload, headers=headers)
-
-if response.status_code == 200:
-    with open("output.png", "wb") as f:
-        f.write(response.content)
-    print("Image generated successfully!")
-else:
-    print(f"Error: {response.status_code}")
-    print(response.text)
-```
-
-### Example 2: Transform Image with Ghibli Style (JavaScript/React)
-
-```javascript
-import React, { useState } from 'react';
-
-function GhibliArtGenerator() {
-  const [image, setImage] = useState(null);
-  const [prompt, setPrompt] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [generatedImage, setGeneratedImage] = useState(null);
-
-  const handleGenerateArt = async () => {
-    if (!image || !prompt) {
-      alert('Please provide both image and prompt');
-      return;
-    }
-
-    setLoading(true);
-    const formData = new FormData();
-    formData.append('image', image);
-    formData.append('prompt', prompt);
-
-    try {
-      const response = await fetch('http://localhost:8082/api/v1/generate', {
-        method: 'POST',
-        body: formData
-      });
-
-      if (response.ok) {
-        const blob = await response.blob();
-        setGeneratedImage(URL.createObjectURL(blob));
-      } else {
-        alert('Failed to generate art');
-      }
-    } catch (error) {
-      console.error('Error:', error);
-      alert('Error generating art');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div>
-      <input
-        type="file"
-        accept="image/*"
-        onChange={(e) => setImage(e.target.files[0])}
-      />
-      <textarea
-        value={prompt}
-        onChange={(e) => setPrompt(e.target.value)}
-        placeholder="Describe the transformation..."
-      />
-      <button onClick={handleGenerateArt} disabled={loading}>
-        {loading ? 'Generating...' : 'Generate Ghibli Art'}
-      </button>
-      {generatedImage && <img src={generatedImage} alt="Generated" />}
-    </div>
-  );
-}
-
-export default GhibliArtGenerator;
-```
-
-### Example 3: Sequential Generation Requests (Node.js)
-
-The API does not expose a batch endpoint; this client example sends multiple independent requests in sequence.
-
-```javascript
-const axios = require('axios');
-const fs = require('fs');
-
-async function generateBatchArt() {
-  const prompts = [
-    "A magical forest with glowing flowers",
-    "An ancient temple in the mountains",
-    "A girl flying through clouds"
-  ];
-
-  for (let i = 0; i < prompts.length; i++) {
-    try {
-      const response = await axios.post(
-        'http://localhost:8082/api/v1/generate-from-text',
-        {
-          prompt: prompts[i],
-          style: "anime"
-        },
-        { responseType: 'arraybuffer' }
-      );
-
-      fs.writeFileSync(`output_${i + 1}.png`, response.data);
-      console.log(`Generated image ${i + 1} successfully`);
-    } catch (error) {
-      console.error(`Error generating image ${i + 1}:`, error.message);
-    }
-  }
-}
-
-generateBatchArt();
-```
+The endpoint examples above are written for Postman rather than Python or JavaScript. For convenience, create a Postman environment variable named `baseUrl` with value `http://localhost:8082`, then use `{{baseUrl}}/api/v1/...` as the request URL. These endpoints do not require a provider API key from the Postman client; the backend uses its configured Stability AI and Groq keys.
 
 ---
 
@@ -723,88 +606,6 @@ The current test source contains a Spring application-context load test only. Th
 
 ---
 
-## 🤝 Contributing
-
-Contributions are welcome! Please follow these guidelines:
-
-1. **Fork the repository**
-2. **Create a feature branch**: `git checkout -b feature/your-feature`
-3. **Make your changes**
-4. **Write/update tests**
-5. **Commit with clear messages**: `git commit -m "Add: your feature description"`
-6. **Push to branch**: `git push origin feature/your-feature`
-7. **Create a Pull Request**
-
----
-
-## 📄 License
-
-No `LICENSE` file is currently present in this backend project. The project license is therefore not specified here; add the license you intend to use before publishing a license claim.
-
----
-
-## 📞 Support & Contact
-
-- **Issues**: Report bugs via GitHub Issues
-- **Documentation**: API docs are available at `/swagger-ui/index.html` (the `/swagger-ui.html` URL may redirect).
-
----
-
-## 🙏 Acknowledgments
-
-- **Stability AI**: For providing powerful image generation API
-- **Studio Ghibli**: Inspiration for the artistic direction; this is an independent, unofficial project and is not affiliated with or endorsed by Studio Ghibli.
-- **Spring Boot Community**: For excellent framework and documentation
-- **OpenFeign**: For declarative HTTP client capabilities
-
----
-
-## 📊 Project Statistics
-
-- **Language**: Java 17
-- **Framework**: Spring Boot 3.5.0
-- **API Endpoints**: 4 application endpoints (+ OpenAPI/Swagger documentation)
-- **External APIs**: 2 (Stability AI for image generation and Groq for prompt enhancement)
-- **Persistence**: No database or persistent storage configured
-- **Build Tool**: Maven
-
----
-
-## 🎯 Interview Talking Points
-
-### Technical Highlights:
-
-1. **Layered backend architecture**: One Spring Boot API service separated into controller, service, and outbound-client layers.
-
-2. **Spring Cloud Integration**: OpenFeign declarative clients for Stability AI and Groq; a custom Feign encoder is configured for multipart provider requests.
-
-3. **API Integration**: Describe how multipart image input is resized/re-encoded before the Stability AI request, and how provider request/response payloads are mapped.
-
-4. **Error handling and fallbacks**: Prompt enhancement falls back to the original prompt; controller-level `500` responses are currently empty. A structured error contract is a potential improvement.
-
-5. **Configuration Management**: Externalized configuration using properties files for environment flexibility
-
-6. **Stateless request processing**: Requests and generated images are handled in memory; no database or persistent storage is configured.
-
-7. **HTTP API design**: Explain the endpoint mappings, JSON/multipart request formats, and PNG/JSON response types; note that structured error responses and complete input validation remain improvements.
-
-8. **CORS configuration**: The controllers allow explicitly configured development and deployment origins; authentication and rate limiting are not currently implemented.
-
-9. **API documentation**: OpenAPI/Swagger UI is available for exploring the endpoints.
-
-### Problem-Solving Skills:
-
-- Configured a custom OpenFeign encoder for multipart provider requests.
-- Added image resizing and JPEG re-encoding for Stability AI image-to-image inputs.
-- Added a Groq prompt-enhancement fallback that returns the original prompt when enhancement fails.
-
----
-
-**Last Updated**: December 20, 2026
-
-**Version**: 1.0.0
-
-**Status**: Portfolio project. See the deployment notes above; the checked-in health checks and runtime secret configuration need attention before relying on the deployment setup.
 
 
 
